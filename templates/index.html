@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Analyze customer emails and draft professional support responses with Gemini.">
+  <title>{{ app_name }}</title>
+  <link rel="icon" href="{{ url_for('static', path='/favicon.svg') }}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ url_for('static', path='/css/style.css') }}">
+  <script src="{{ url_for('static', path='/js/app.js') }}" defer></script>
+</head>
+<body data-max-email-chars="{{ max_email_chars }}">
+  <a class="skip-link" href="#workspace">Skip to workspace</a>
+
+  <header class="app-header">
+    <div class="header-inner">
+      <a class="brand" href="/" aria-label="Email Support Agent home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" role="img">
+            <path d="M4 6.75h16v10.5H4z"></path>
+            <path d="m4.5 7.5 7.5 5 7.5-5"></path>
+          </svg>
+        </span>
+        <span>
+          <strong>Email Support Agent</strong>
+          <small>AI-assisted response workspace</small>
+        </span>
+      </a>
+      <div class="review-status">
+        <span class="status-dot" aria-hidden="true"></span>
+        Human review required
+      </div>
+    </div>
+  </header>
+
+  <main id="workspace" class="workspace">
+    <section class="composer" aria-labelledby="composer-title">
+      <div class="section-heading">
+        <div>
+          <h1 id="composer-title">Understand the issue. Draft the reply.</h1>
+          <p>Paste a customer message to identify its intent, urgency, and key details.</p>
+        </div>
+      </div>
+
+      <div id="error-banner" class="alert alert-error" role="alert" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v5m0 3h.01M10.3 4.8 3.4 17a2 2 0 0 0 1.7 3h13.8a2 2 0 0 0 1.7-3L13.7 4.8a2 2 0 0 0-3.4 0Z"></path></svg>
+        <span id="error-message"></span>
+      </div>
+
+      <label class="field-label" for="email-input">Customer email</label>
+      <textarea
+        id="email-input"
+        name="email"
+        rows="12"
+        maxlength="{{ max_email_chars }}"
+        placeholder="Paste the customer's email here…"
+        aria-describedby="email-help character-count"
+      ></textarea>
+      <div class="field-meta">
+        <span id="email-help">Customer content is analyzed only after you select Analyze email.</span>
+        <span id="character-count">0 / {{ "{:,}".format(max_email_chars) }}</span>
+      </div>
+
+      <div class="sample-row">
+        <label for="sample-select">Try a sample</label>
+        <select id="sample-select">
+          <option value="">Choose an example…</option>
+          <option value="delivery">Delivery delay</option>
+          <option value="refund">Refund follow-up</option>
+          <option value="payment">Duplicate payment</option>
+          <option value="technical">Technical issue</option>
+          <option value="account">Account access</option>
+        </select>
+      </div>
+
+      <div class="composer-actions">
+        <button id="analyze-button" class="button button-primary" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1"></path><circle cx="12" cy="12" r="4"></circle></svg>
+          <span>Analyze email</span>
+        </button>
+        <button id="clear-button" class="button button-quiet" type="button">Clear</button>
+      </div>
+
+      <div class="privacy-note">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V8a5 5 0 0 1 10 0v2m-11 0h12v10H6z"></path></svg>
+        <p><strong>No email is sent.</strong> Review and edit every draft before using it in your support workflow.</p>
+      </div>
+    </section>
+
+    <section class="results" aria-labelledby="results-title" aria-busy="false">
+      <div id="empty-state" class="empty-state">
+        <div class="empty-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M5 4h14v16H5z"></path><path d="M8 8h8M8 12h6M8 16h4"></path></svg>
+        </div>
+        <h2 id="results-title">Analysis will appear here</h2>
+        <p>You’ll see the issue category, sentiment, priority, extracted details, and an editable response draft.</p>
+        <ul>
+          <li><span aria-hidden="true">✓</span> Structured email analysis</li>
+          <li><span aria-hidden="true">✓</span> No invented customer details</li>
+          <li><span aria-hidden="true">✓</span> Human-reviewed response</li>
+        </ul>
+      </div>
+
+      <div id="loading-state" class="loading-state" aria-live="polite" hidden>
+        <div class="loading-heading">
+          <span class="loading-pulse" aria-hidden="true"></span>
+          <span>Analyzing customer email…</span>
+        </div>
+        <div class="skeleton skeleton-wide"></div>
+        <div class="skeleton-grid">
+          <div class="skeleton"></div><div class="skeleton"></div>
+          <div class="skeleton"></div><div class="skeleton"></div>
+        </div>
+        <div class="skeleton skeleton-tall"></div>
+      </div>
+
+      <div id="analysis-content" class="analysis-content" hidden>
+        <div class="results-heading">
+          <div>
+            <p class="section-label">Email analysis</p>
+            <h2>Support brief</h2>
+          </div>
+          <span class="review-chip">Ready for review</span>
+        </div>
+
+        <dl class="analysis-grid">
+          <div><dt>Intent</dt><dd id="intent-value"></dd></div>
+          <div><dt>Category</dt><dd id="category-value"></dd></div>
+          <div><dt>Sentiment</dt><dd><span id="sentiment-value" class="badge"></span></dd></div>
+          <div><dt>Priority</dt><dd><span id="priority-value" class="badge"></span></dd></div>
+        </dl>
+
+        <section class="result-section" aria-labelledby="summary-title">
+          <h3 id="summary-title">Summary</h3>
+          <p id="summary-value"></p>
+        </section>
+
+        <section class="result-section" aria-labelledby="details-title">
+          <h3 id="details-title">Extracted information</h3>
+          <dl id="information-list" class="information-list"></dl>
+        </section>
+
+        <section class="result-section action-section" aria-labelledby="action-title">
+          <div class="action-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"></path></svg>
+          </div>
+          <div>
+            <h3 id="action-title">Recommended next step</h3>
+            <p id="action-value"></p>
+          </div>
+        </section>
+
+        <section class="response-section" aria-labelledby="response-title">
+          <div class="response-heading">
+            <div>
+              <h3 id="response-title">AI-generated response</h3>
+              <p>Edit the draft before copying it.</p>
+            </div>
+            <span class="editable-label">Editable</span>
+          </div>
+          <textarea id="response-output" rows="10" aria-label="Editable AI-generated response"></textarea>
+          <div class="response-actions">
+            <button id="regenerate-button" class="button button-secondary" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"></path><path d="M6.1 8.3A7 7 0 0 1 18.8 9M5.2 15A7 7 0 0 0 17.9 15.7"></path></svg>
+              <span>Regenerate</span>
+            </button>
+            <button id="copy-button" class="button button-primary" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="11" height="11" rx="1"></rect><path d="M16 8V5H5v11h3"></path></svg>
+              <span>Copy response</span>
+            </button>
+          </div>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true" hidden></div>
+</body>
+</html>
